@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>灵境 · 山海漫游 — 体感 CV 开放世界</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛩</text></svg>">
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+
+  <!-- cinematic letterbox -->
+  <div id="cinematic"><i class="bar top"></i><i class="bar bot"></i><span class="skip">点击 / 任意键 跳过</span></div>
+
+  <!-- top bar -->
+  <header id="topbar">
+    <div class="brand">
+      <span class="seal">灵境</span>
+      <div class="brand-text">
+        <b>山海漫游</b>
+        <small>CV 体感 · 开放世界</small>
+      </div>
+    </div>
+    <div class="biome-tag" id="biomeTag"><span id="biomeIcon">❀</span><span id="biomeName">花甸</span></div>
+    <canvas id="compass" width="320" height="30"></canvas>
+    <div class="top-actions">
+      <button id="btnSound" class="icon-btn" title="声音 (M)">🔊</button>
+      <button id="btnCam" class="icon-btn" title="切换视角 (C)">🧍</button>
+      <button id="btnShot" class="icon-btn" title="截图 (P)">📷</button>
+      <button id="btnSettings" class="icon-btn" title="设置">⚙</button>
+      <button id="btnHelp" class="icon-btn" title="帮助 (H)">？</button>
+    </div>
+  </header>
+
+  <!-- quest panel -->
+  <aside id="questPanel" class="glass">
+    <h3>山海图鉴</h3>
+    <div class="q-row" data-q="orbs"><span class="q-ico" style="color:#37d39a">✦</span><span class="q-label">灵光</span><span class="q-bar"><i></i></span><span class="q-num">0/26</span></div>
+    <div class="q-row" data-q="lanterns"><span class="q-ico" style="color:#f2b544">❖</span><span class="q-label">石灯</span><span class="q-bar"><i></i></span><span class="q-num">0/10</span></div>
+    <div class="q-row" data-q="gates"><span class="q-ico" style="color:#e0503a">⛩</span><span class="q-label">鸟居</span><span class="q-bar"><i></i></span><span class="q-num">0/3</span></div>
+    <div class="q-row" data-q="summit"><span class="q-ico" style="color:#7fd7e8">▲</span><span class="q-label">登顶</span><span class="q-bar"><i></i></span><span class="q-num">0/1</span></div>
+  </aside>
+
+  <!-- camera card -->
+  <aside id="camCard" class="glass">
+    <div class="cam-head">
+      <span class="dot dot-idle" id="camDot"></span>
+      <span id="camText">视觉引擎待命</span>
+      <span id="demoBadge">演示</span>
+      <button id="btnRecal" class="mini-btn" title="重新校准">校准</button>
+      <button id="btnCamCollapse" class="mini-btn" title="收起">—</button>
+    </div>
+    <div class="cam-body">
+      <video id="cam" playsinline muted></video>
+      <canvas id="preview" width="240" height="180"></canvas>
+    </div>
+    <div id="gestureChip">等待全身入镜…</div>
+  </aside>
+
+  <!-- minimap -->
+  <aside id="mapCard" class="glass">
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div class="map-foot"><span id="coords">X 0 · Z 260</span><span class="map-n">北↑</span></div>
+  </aside>
+
+  <!-- bottom center -->
+  <div id="bottomCenter">
+    <div id="moveChip">WASD · 蓄势</div>
+    <div id="speedPips"></div>
+  </div>
+  <div id="hintBar"></div>
+  <div id="toasts"></div>
+
+  <!-- touch controls -->
+  <div id="touchControls">
+    <div id="stickZone"><div id="stickNub"></div></div>
+    <div id="lookZone"></div>
+    <div class="touch-btns">
+      <button id="btnReachT">伸手</button>
+      <button id="btnJumpT">跳</button>
+      <button id="btnCamT">视角</button>
+    </div>
+  </div>
+
+  <!-- settings drawer -->
+  <aside id="settings" class="glass">
+    <div class="drawer-head"><h3>漫游设置</h3><button id="btnCloseSettings" class="mini-btn">✕</button></div>
+    <div class="drawer-body">
+      <label class="ctl"><span>移动速度</span><input type="range" id="setSpeed" min="0.5" max="1.6" step="0.05" value="1"><output>1.00</output></label>
+      <label class="ctl"><span>转向灵敏度</span><input type="range" id="setTurn" min="0.5" max="2" step="0.05" value="1"><output>1.00</output></label>
+      <label class="ctl"><span>追踪灵敏度</span><input type="range" id="setSens" min="0.6" max="1.6" step="0.05" value="1"><output>1.00</output></label>
+      <label class="ctl"><span>画质</span>
+        <select id="setQuality"><option value="low">流畅</option><option value="mid" selected>均衡</option><option value="high">极致</option></select>
+      </label>
+      <label class="ctl"><span>时辰</span>
+        <select id="setTime"><option value="dawn">清晨</option><option value="noon">正午</option><option value="dusk" selected>黄昏</option><option value="night">夜晚</option></select>
+      </label>
+      <label class="ctl toggle"><span>自动昼夜流转</span><input type="checkbox" id="setCycle"></label>
+      <label class="ctl toggle"><span>显示骨架预览</span><input type="checkbox" id="setSkeleton" checked></label>
+      <label class="ctl toggle"><span>高抬腿登阶辅助</span><input type="checkbox" id="setStair" checked></label>
+      <div class="drawer-btns">
+        <button id="btnRecal2" class="btn ghost">重新校准</button>
+        <button id="btnBackSpawn" class="btn ghost">返回起点</button>
+        <button id="btnResetJourney" class="btn danger">重置旅程</button>
+      </div>
+      <div class="key-legend">
+        <h4>键盘 / 鼠标</h4>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动转向 · <kbd>Shift</kbd> 疾行 · <kbd>Space</kbd> 跳跃</p>
+        <p><kbd>F</kbd> 伸手 · <kbd>C</kbd> 视角 · <kbd>M</kbd> 静音 · <kbd>P</kbd> 截图 · <kbd>R</kbd> 回起点 · <kbd>Esc</kbd> 暂停</p>
+        <p>鼠标拖动旋转 · 滚轮缩放</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- help modal -->
+  <div id="helpModal" class="modal">
+    <div class="modal-card glass">
+      <div class="drawer-head"><h3>体感指南</h3><button id="btnCloseHelp" class="mini-btn">✕</button></div>
+      <div class="help-grid">
+        <div class="help-col">
+          <h4>身体即手柄</h4>
+          <div class="help-item"><b>原地踏步</b><span>交替抬膝 → 前进，步频越快走得越快</span></div>
+          <div class="help-item"><b>高抬腿</b><span>大幅抬膝 → 登上石阶，步步生风</span></div>
+          <div class="help-item"><b>侧身倾斜</b><span>肩膀偏向哪侧 → 向哪侧转向</span></div>
+          <div class="help-item"><b>伸手 / 抬手</b><span>手腕高过肩或前伸 → 采集灵光、点亮石灯</span></div>
+          <div class="help-item"><b>下蹲</b><span>屈膝下蹲 → 缓行细看</span></div>
+          <div class="help-item"><b>纵跳</b><span>双脚同时抬起 → 跳跃</span></div>
+          <div class="help-item"><b>双手举顶</b><span>双手高过头顶停留 → 第一 / 第三人称切换</span></div>
+        </div>
+        <div class="help-col">
+          <h4>键盘 / 触屏</h4>
+          <div class="help-item"><b>W A S D</b><span>前进 / 转向 / 后退，Shift 疾行</span></div>
+          <div class="help-item"><b>Space / F</b><span>跳跃 / 伸手交互</span></div>
+          <div class="help-item"><b>C / M / P</b><span>视角 / 静音 / 截图</span></div>
+          <div class="help-item"><b>鼠标 / 触屏</b><span>拖动旋转视角，滚轮缩放；手机左侧摇杆移动</span></div>
+          <h4>山海目标</h4>
+          <div class="help-item"><b>✦ 灵光 26</b><span>散落各境，走近或伸手采集</span></div>
+          <div class="help-item"><b>❖ 石灯 10</b><span>伸手点亮，夜里萤火自来</span></div>
+          <div class="help-item"><b>⛩ 鸟居 3</b><span>穿过即得祝福，移速提升</span></div>
+          <div class="help-item"><b>▲ 登顶</b><span>沿四十八级石阶上山，触碰神社金灵</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- pause -->
+  <div id="pauseOverlay" class="modal">
+    <div class="modal-card glass small">
+      <span class="seal big">暂停</span>
+      <h3>山海暂歇</h3>
+      <div class="pause-btns">
+        <button id="btnResume" class="btn primary">继续漫游</button>
+        <button id="btnPauseSettings" class="btn ghost">设置</button>
+        <button id="btnPauseReset" class="btn danger">重置旅程</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- complete -->
+  <div id="completeOverlay" class="modal">
+    <div class="modal-card glass">
+      <span class="seal big gold">圆满</span>
+      <h2>山海圆满 · 万象入怀</h2>
+      <p class="complete-sub">灵光尽采，石灯尽明，鸟居皆过，云阶已登。</p>
+      <div id="completeStats"></div>
+      <div class="pause-btns">
+        <button id="btnCompleteContinue" class="btn primary">继续漫游</button>
+        <button id="btnCompleteRestart" class="btn ghost">再启一程</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- start overlay -->
+  <div id="startOverlay">
+    <div class="start-bg"></div>
+    <div class="start-inner">
+      <div class="start-title">
+        <span class="seal big">灵境</span>
+        <h1>山海漫游</h1>
+        <p class="tagline">以身体为舟，游历山海 —— 摄像头全身追踪 · 第一 / 第三人称 · 四季地貌</p>
+      </div>
+      <div class="feature-chips">
+        <span>BlazePose 33 点全身追踪</span><span>踏步 · 侧身 · 伸手 · 登阶</span><span>樱花谷 · 镜湖 · 雪岭 · 流沙丘</span><span>灵光 · 石灯 · 鸟居 · 神社</span>
+      </div>
+      <div class="load-wrap"><div id="loadBar"></div><span id="loadText">正在唤醒视觉引擎…</span></div>
+      <div class="start-btns">
+        <button id="btnStartCam" class="btn primary big">📷 开启摄像头 · 体感漫游</button>
+        <button id="btnStartKey" class="btn ghost big">⌨ 键盘漫游</button>
+        <button id="btnStartDemo" class="btn ghost big">✨ 演示模式 · 无需摄像头</button>
+      </div>
+      <div class="gesture-legend">
+        <div><b>踏步</b>前进</div><div><b>高抬腿</b>登阶</div><div><b>侧身</b>转向</div><div><b>伸手</b>采集</div><div><b>下蹲</b>缓行</div><div><b>纵跳</b>跳跃</div><div><b>双手举顶</b>切视角</div>
+      </div>
+      <p class="start-foot">视觉引擎：Google MediaPipe Pose Landmarker（<a href="https://github.com/google-ai-edge/mediapipe" target="_blank" rel="noopener">google-ai-edge/mediapipe</a>）· 纯本地推理，画面不出设备 · 渲染：Three.js</p>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
